@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Siggy RUNNER - Game Gratis</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #1a0033 0%, #330066 50%, #4d0099 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        .game-container {
+            text-align: center;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 20px;
+            border-radius: 15px;
+            box-shadow: 0 10px 50px rgba(138, 43, 226, 0.5);
+        }
+
+        h1 {
+            color: #fff;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px #ff00ff;
+        }
+
+        .score {
+            color: #ffcc00;
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #ffcc00;
+        }
+
+        #gameCanvas {
+            border: 3px solid #8a2be2;
+            border-radius: 10px;
+            background: linear-gradient(to bottom, #1a0a2e 0%, #2d1b4e 50%, #1a0a2e 100%);
+            box-shadow: 0 0 30px rgba(138, 43, 226, 0.7);
+            cursor: pointer;
+        }
+
+        .instructions {
+            color: #fff;
+            margin-top: 15px;
+            font-size: 1.1em;
+            text-shadow: 0 0 5px #ff00ff;
+        }
+
+        .game-over {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(138, 43, 226, 0.95);
+            padding: 40px;
+            border-radius: 20px;
+            color: white;
+            font-size: 2em;
+            text-align: center;
+            box-shadow: 0 0 50px rgba(138, 43, 226, 0.9);
+        }
+
+        .restart-btn {
+            margin-top: 20px;
+            padding: 15px 40px;
+            font-size: 1.2em;
+            background: #ffcc00;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+        }
+
+        .restart-btn:hover {
+            background: #ffd700;
+            transform: scale(1.1);
+            box-shadow: 0 0 20px #ffcc00;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🐱 Siggy RUNNER 🔮</h1>
+        <div class="score">Skor: <span id="score">0</span></div>
+        <canvas id="gameCanvas" width="800" height="400"></canvas>
+        <div class="instructions">
+            Tekan SPASI atau Klik untuk Lompat! 🪄✨
+        </div>
+    </div>
+
+    <div class="game-over" id="gameOver">
+        <div>GAME OVER!</div>
+        <div style="font-size: 0.6em; margin-top: 10px;">Skor Akhir: <span id="finalScore">0</span></div>
+        <button class="restart-btn" onclick="restartGame()">Main Lagi 🎮</button>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        
+        let score = 0;
+        let gameSpeed = 6;
+        let isGameOver = false;
+        let isJumping = false;
+        let jumpHeight = 0;
+        let gravity = 0.8;
+        let jumpVelocity = 0;
+        let runFrame = 0;
+
+        const cat = {
+            x: 100,
+            y: 300,
+            width: 50,
+            height: 60,
+            draw: function() {
+                const baseY = this.y + jumpHeight;
+                
+                // Animasi berlari
+                const legOffset = Math.sin(runFrame * 0.3) * 3;
+                
+                // Badan utama
+                ctx.fillStyle = '#4a4a4a';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 25, baseY + 35, 23, 20, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Perut (lingkaran pink)
+                ctx.fillStyle = '#c8a0a0';
+                ctx.beginPath();
+                ctx.arc(this.x + 25, baseY + 42, 10, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Kepala
+                ctx.fillStyle = '#4a4a4a';
+                ctx.beginPath();
+                ctx.arc(this.x + 25, baseY + 12, 20, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Telinga kiri (outline hitam)
+                ctx.fillStyle = '#2a2a2a';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 8, baseY + 3);
+                ctx.lineTo(this.x + 3, baseY - 12);
+                ctx.lineTo(this.x + 16, baseY - 2);
+                ctx.fill();
+                
+                // Dalam telinga kiri (pink)
+                ctx.fillStyle = '#c8a0a0';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 9, baseY + 1);
+                ctx.lineTo(this.x + 6, baseY - 7);
+                ctx.lineTo(this.x + 13, baseY - 1);
+                ctx.fill();
+                
+                // Telinga kanan (outline hitam)
+                ctx.fillStyle = '#2a2a2a';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 42, baseY + 3);
+                ctx.lineTo(this.x + 47, baseY - 12);
+                ctx.lineTo(this.x + 34, baseY - 2);
+                ctx.fill();
+                
+                // Dalam telinga kanan (pink)
+                ctx.fillStyle = '#c8a0a0';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 41, baseY + 1);
+                ctx.lineTo(this.x + 44, baseY - 7);
+                ctx.lineTo(this.x + 37, baseY - 1);
+                ctx.fill();
+                
+                // Symbol penyihir di dahi (endless knot)
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2.5;
+                ctx.beginPath();
+                // Buat pola simbol penyihir yang lebih kompleks
+                ctx.moveTo(this.x + 19, baseY + 5);
+                ctx.lineTo(this.x + 22, baseY + 8);
+                ctx.lineTo(this.x + 25, baseY + 5);
+                ctx.lineTo(this.x + 28, baseY + 8);
+                ctx.lineTo(this.x + 31, baseY + 5);
+                ctx.moveTo(this.x + 19, baseY + 10);
+                ctx.lineTo(this.x + 22, baseY + 7);
+                ctx.lineTo(this.x + 25, baseY + 10);
+                ctx.lineTo(this.x + 28, baseY + 7);
+                ctx.lineTo(this.x + 31, baseY + 10);
+                ctx.stroke();
+                
+                // Mata kiri (bagian putih)
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 17, baseY + 14, 7, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mata kiri (bagian kuning)
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 17, baseY + 15, 5, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Pupil kiri
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 17, baseY + 16, 2.5, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mata kanan (bagian putih)
+                ctx.fillStyle = '#fff';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 33, baseY + 14, 7, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Mata kanan (bagian kuning)
+                ctx.fillStyle = '#ffd700';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 33, baseY + 15, 5, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Pupil kanan
+                ctx.fillStyle = '#000';
+                ctx.beginPath();
+                ctx.ellipse(this.x + 33, baseY + 16, 2.5, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Hidung (pink)
+                ctx.fillStyle = '#ff8fb4';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 25, baseY + 20);
+                ctx.lineTo(this.x + 23, baseY + 23);
+                ctx.lineTo(this.x + 27, baseY + 23);
+                ctx.fill();
+                
+                // Mulut (senyum)
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(this.x + 19, baseY + 24, 4, 0, Math.PI);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(this.x + 31, baseY + 24, 4, 0, Math.PI);
+                ctx.stroke();
+                
+                // Tangan kiri (animasi)
+                ctx.fillStyle = '#4a4a4a';
+                ctx.beginPath();
+                ctx.arc(this.x + 8, baseY + 30 + Math.abs(legOffset), 6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Tangan kanan (animasi)
+                ctx.beginPath();
+                ctx.arc(this.x + 42, baseY + 30 - Math.abs(legOffset), 6, 0, Math.PI * 2);
+                ctx.fill();
+                
+                // Kaki kiri (animasi berlari)
+                ctx.fillStyle = '#3a3a3a';
+                ctx.fillRect(this.x + 15, baseY + 52 + legOffset, 7, 10);
+                // Telapak kaki kiri
+                ctx.fillStyle = '#c8a0a0';
+                ctx.fillRect(this.x + 15, baseY + 60 + legOffset, 7, 3);
+                
+                // Kaki kanan (animasi berlari)
+                ctx.fillStyle = '#3a3a3a';
+                ctx.fillRect(this.x + 28, baseY + 52 - legOffset, 7, 10);
+                // Telapak kaki kanan
+                ctx.fillStyle = '#c8a0a0';
+                ctx.fillRect(this.x + 28, baseY + 60 - legOffset, 7, 3);
+                
+                // Ekor dengan lengkungan
+                ctx.strokeStyle = '#3a3a3a';
+                ctx.lineWidth = 9;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(this.x + 47, baseY + 38);
+                ctx.quadraticCurveTo(this.x + 60, baseY + 28, this.x + 55, baseY + 15);
+                ctx.stroke();
+                
+                // Ujung ekor
+                ctx.fillStyle = '#3a3a3a';
+                ctx.beginPath();
+                ctx.arc(this.x + 55, baseY + 15, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        };
+
+        class Obstacle {
+            constructor() {
+                this.x = canvas.width;
+                this.y = canvas.height - 60;
+                this.width = 30;
+                this.height = Math.random() * 30 + 40; // Tinggi rintangan 40-70px
+                this.type = Math.random() > 0.5 ? 'potion' : 'skull';
+            }
+
+            draw() {
+                if (this.type === 'potion') {
+                    // Botol ramuan di tanah
+                    ctx.fillStyle = '#8b008b';
+                    ctx.fillRect(this.x + 5, this.y - this.height + 10, 20, this.height - 10);
+                    
+                    // Tutup botol
+                    ctx.fillStyle = '#4a0a4a';
+                    ctx.fillRect(this.x + 8, this.y - this.height, 14, 10);
+                    
+                    // Cairan
+                    ctx.fillStyle = '#00ff00';
+                    ctx.globalAlpha = 0.6;
+                    ctx.fillRect(this.x + 8, this.y - this.height + 25, 14, Math.max(this.height - 35, 10));
+                    ctx.globalAlpha = 1;
+                    
+                    // Label
+                    ctx.fillStyle = '#fff';
+                    ctx.fillRect(this.x + 10, this.y - this.height/2, 10, 5);
+                } else {
+                    // Tengkorak di tanah
+                    ctx.fillStyle = '#efefef';
+                    ctx.beginPath();
+                    ctx.arc(this.x + 15, this.y - this.height/2, 15, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Mata
+                    ctx.fillStyle = '#000';
+                    ctx.beginPath();
+                    ctx.arc(this.x + 10, this.y - this.height/2 - 2, 4, 0, Math.PI * 2);
+                    ctx.arc(this.x + 20, this.y - this.height/2 - 2, 4, 0, Math.PI * 2);
+                    ctx.fill();
+                    
+                    // Hidung
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + 15, this.y - this.height/2 + 2);
+                    ctx.lineTo(this.x + 13, this.y - this.height/2 + 6);
+                    ctx.lineTo(this.x + 17, this.y - this.height/2 + 6);
+                    ctx.fill();
+                    
+                    // Gigi
+                    ctx.strokeStyle = '#000';
+                    ctx.lineWidth = 2;
+                    ctx.beginPath();
+                    ctx.moveTo(this.x + 8, this.y - this.height/2 + 10);
+                    ctx.lineTo(this.x + 22, this.y - this.height/2 + 10);
+                    ctx.stroke();
+                }
+            }
+
+            update() {
+                this.x -= gameSpeed;
+            }
+        }
+
+        let obstacles = [];
+        let frameCount = 0;
+
+        function jump() {
+            if (!isJumping && !isGameOver) {
+                isJumping = true;
+                jumpVelocity = -15;
+            }
+        }
+
+        function updateJump() {
+            if (isJumping) {
+                jumpVelocity += gravity;
+                jumpHeight += jumpVelocity;
+
+                if (jumpHeight >= 0) {
+                    jumpHeight = 0;
+                    jumpVelocity = 0;
+                    isJumping = false;
+                }
+            }
+        }
+
+        function drawGround() {
+            ctx.fillStyle = '#2d1b4e';
+            ctx.fillRect(0, canvas.height - 60, canvas.width, 60);
+            
+            // Pola lantai magis
+            ctx.strokeStyle = '#8a2be2';
+            ctx.lineWidth = 2;
+            for (let i = 0; i < canvas.width; i += 40) {
+                ctx.beginPath();
+                ctx.moveTo(i, canvas.height - 60);
+                ctx.lineTo(i + 20, canvas.height - 40);
+                ctx.lineTo(i + 40, canvas.height - 60);
+                ctx.stroke();
+            }
+        }
+
+        function drawStars() {
+            ctx.fillStyle = '#fff';
+            for (let i = 0; i < 50; i++) {
+                const x = (i * 123) % canvas.width;
+                const y = (i * 87) % (canvas.height - 100);
+                const size = Math.random() * 2;
+                ctx.fillRect(x, y, size, size);
+            }
+        }
+
+        function checkCollision(obstacle) {
+            const catBottom = cat.y + jumpHeight + cat.height;
+            const catRight = cat.x + cat.width - 5;
+            const catLeft = cat.x + 5;
+            const obstacleTop = obstacle.y - obstacle.height;
+
+            return (
+                catRight > obstacle.x &&
+                catLeft < obstacle.x + obstacle.width &&
+                catBottom > obstacleTop
+            );
+        }
+
+        function gameLoop() {
+            if (isGameOver) return;
+
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            
+            drawStars();
+            drawGround();
+            
+            // Update animasi berlari
+            if (!isJumping) {
+                runFrame += 0.3;
+            }
+            
+            cat.draw();
+            updateJump();
+
+            frameCount++;
+            if (frameCount % 90 === 0) {
+                obstacles.push(new Obstacle());
+            }
+
+            obstacles.forEach((obstacle, index) => {
+                obstacle.update();
+                obstacle.draw();
+
+                if (checkCollision(obstacle)) {
+                    endGame();
+                }
+
+                if (obstacle.x + obstacle.width < 0) {
+                    obstacles.splice(index, 1);
+                    score++;
+                    document.getElementById('score').textContent = score;
+                    
+                    if (score % 10 === 0) {
+                        gameSpeed += 0.5;
+                    }
+                }
+            });
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        function endGame() {
+            isGameOver = true;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOver').style.display = 'block';
+        }
+
+        function restartGame() {
+            isGameOver = false;
+            isJumping = false;
+            jumpHeight = 0;
+            jumpVelocity = 0;
+            score = 0;
+            gameSpeed = 6;
+            obstacles = [];
+            frameCount = 0;
+            document.getElementById('score').textContent = score;
+            document.getElementById('gameOver').style.display = 'none';
+            gameLoop();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                jump();
+            }
+        });
+
+        canvas.addEventListener('click', jump);
+
+        gameLoop();
+    </script>
+</body>
+</html>
